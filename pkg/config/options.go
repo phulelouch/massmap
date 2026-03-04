@@ -26,7 +26,9 @@ type Options struct {
 	Arg_cache_file       string
 	Arg_o                string
 	Arg_ohp              string
+	Arg_oJ               bool
 	Arg_6                bool
+	Arg_silent           bool
 	Arg_scope           string
 }
 
@@ -56,7 +58,9 @@ func ParseOptions() *Options {
 
 	flag.StringVar(&opts.Arg_o, "o", "", "save complete results to output file")
 	flag.StringVar(&opts.Arg_ohp, "ohp", "", "save only host:port to output file")
+	flag.BoolVar(&opts.Arg_oJ, "oJ", false, "print complete results as JSON to stdout")
 	flag.BoolVar(&opts.Arg_6, "6", false, "enable IPv6 targets, note that masscan does not support IPv6")
+	flag.BoolVar(&opts.Arg_silent, "silent", false, "suppress all output except results")
 
 	flag.Usage = func() {
 		flagSet := flag.CommandLine
@@ -97,6 +101,8 @@ func ParseOptions() *Options {
 		fmt.Println("Output options:")
 		fmt.Printf(template, "-o", flagSet.Lookup("o").Usage)
 		fmt.Printf(template, "-ohp", flagSet.Lookup("ohp").Usage)
+		fmt.Printf(template, "-oJ", flagSet.Lookup("oJ").Usage)
+		fmt.Printf(template, "-silent", flagSet.Lookup("silent").Usage)
 		fmt.Println()
 		fmt.Println("IPv6:")
 		fmt.Printf(template, "-6", flagSet.Lookup("6").Usage)

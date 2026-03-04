@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/signal"
@@ -21,16 +23,23 @@ import (
 var Version = "dev"
 
 func main() {
-	printBanner(Version)
+	arguments := config.ParseOptions()
+
+	if !arguments.Arg_silent {
+		printBanner(Version)
+	}
 
 	findingsManager := scanner.NewFindingsManager()
 	var untrustedTargets, targets, excludedHosts []string
 	var ports string
 
-	loggerMain := log.New(os.Stdout, fmt.Sprintf("%s[main]%s ", color.SetColor().Cyan, color.SetColor().Reset), 0)
-	loggerMasscan := log.New(os.Stdout, fmt.Sprintf("%s[masscan]%s ", color.SetColor().Cyan, color.SetColor().Reset), 0)
-	
-	arguments := config.ParseOptions()
+	logOutput := io.Writer(os.Stdout)
+	if arguments.Arg_silent {
+		logOutput = io.Discard
+	}
+
+	loggerMain := log.New(logOutput, fmt.Sprintf("%s[main]%s ", color.SetColor().Cyan, color.SetColor().Reset), 0)
+	loggerMasscan := log.New(logOutput, fmt.Sprintf("%s[masscan]%s ", color.SetColor().Cyan, color.SetColor().Reset), 0)
 	cacheFile := ".massmap_port_cache.json"
 
 	if len(arguments.Arg_cache_file) != 0 {
@@ -191,6 +200,7 @@ func main() {
 		Findings:      findingsManager.Storage,
 		Mutex:         findingsManager.Mutex,
 		Logger:        loggerMasscan,
+		Silent:        arguments.Arg_silent,
 	}
 	
 	if err := masscan.Run(ctx); err != nil {
@@ -218,7 +228,7 @@ func main() {
 	}
 
 	if !arguments.Arg_disable_nmap {
-		loggerNmap := log.New(os.Stdout, fmt.Sprintf("%s[nmap]%s ", color.SetColor().Cyan, color.SetColor().Reset), 0)
+		loggerNmap := log.New(logOutput, fmt.Sprintf("%s[nmap]%s ", color.SetColor().Cyan, color.SetColor().Reset), 0)
 		
 		if !arguments.Arg_disable_nmap_test {
 			stderr, err := scanner.TestNmapArgs(arguments.Arg_nmap_args)
@@ -242,6 +252,14 @@ func main() {
 		if err != nil {
 			loggerMain.Fatal(err)
 		}
+	}
+
+	if arguments.Arg_oJ {
+		b, err := json.MarshalIndent(findingsManager.Storage, "", "    ")
+		if err != nil {
+			loggerMain.Fatalf("failed to marshal findings to JSON: %v", err)
+		}
+		fmt.Println(string(b))
 	}
 
 	elapsed := time.Since(start)

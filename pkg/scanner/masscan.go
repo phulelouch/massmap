@@ -22,6 +22,7 @@ type Masscan struct {
 	Mutex         *sync.RWMutex
 	Logger        *log.Logger
 	BufferSize    int // Size of the buffer for reading output
+	Silent        bool
 }
 
 // NewMasscan creates a new Masscan instance with default configuration
@@ -128,7 +129,9 @@ func (i *Masscan) Run(ctx context.Context) error {
 		err := readDelimitedLines(stdout, i.BufferSize, func(line string) {
 			if strings.HasPrefix(line, "Discovered open port ") {
 				outputMu.Lock()
-				fmt.Print("\r\033[K")
+				if !i.Silent {
+					fmt.Print("\r\033[K")
+				}
 				if err := i.processDiscoveredPort(line); err != nil {
 					logger.Printf("error processing port: %v", err)
 				}
@@ -148,7 +151,7 @@ func (i *Masscan) Run(ctx context.Context) error {
 			}
 			stderrOutput.WriteString(line)
 			stderrOutput.WriteString("\n")
-			if strings.HasPrefix(line, "rate: ") {
+			if strings.HasPrefix(line, "rate: ") && !i.Silent {
 				outputMu.Lock()
 				fmt.Printf("\r%s", line)
 				outputMu.Unlock()
@@ -198,7 +201,9 @@ func (i *Masscan) Run(ctx context.Context) error {
 		}
 	}
 
-	fmt.Println()
+	if !i.Silent {
+		fmt.Println()
+	}
 	return nil
 }
 
